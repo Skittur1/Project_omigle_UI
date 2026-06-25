@@ -1,7 +1,14 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  ViewChild,
+  ElementRef
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SignalRService } from '../../../core/services/signal-r.service';
+import { WebRTCService } from '../../../core/services/webrtc.service';
 
 @Component({
   selector: 'app-video-chat',
@@ -11,8 +18,6 @@ import { SignalRService } from '../../../core/services/signal-r.service';
   styleUrls: ['./video-chat.component.css']
 })
 export class VideoChatComponent implements OnInit, OnDestroy {
-  
-  // UI State
   isInCall = false;
   isConnecting = false;
   errorMessage = '';
@@ -39,98 +44,264 @@ export class VideoChatComponent implements OnInit, OnDestroy {
     ]
   };
 
-  constructor(private signalR: SignalRService) {}
+  constructor(private signalR: SignalRService,private webrtc:WebRTCService) {}
 
   async ngOnInit() {
     try {
       await this.signalR.startConnection();
       this.connectionStatus = 'Connected';
+
       this.setupSignalREvents();
+      this.setupWebRTCSubscriptions();
+
       console.log('✅ Connected');
     } catch (error) {
       console.error('❌ Connection failed:', error);
       this.errorMessage = 'Failed to connect to server';
+      this.connectionStatus = 'Disconnected';
     }
   }
 
   ngOnDestroy() {
-    this.cleanup();
+    this.cleanupSignalREvents();
+    this.webrtc.endCall();
     this.signalR.disconnect();
   }
 
+  private setupWebRTCSubscriptions() {
+    this.webrtc.localStreamSubject.subscribe((stream) => {
+      if (this.localVideo?.nativeElement) {
+        this.localVideo.nativeElement.srcObject = stream;
+        this.localVideo.nativeElement.muted = true;
+        this.localVideo.nativeElement.play().catch(() => {});
+      }
+    });
+
+    this.webrtc.remoteStreamSubject.subscribe((stream) => {
+      console.log('🎥 Remote stream received in component:', stream);
+
+      if (this.remoteVideo?.nativeElement) {
+        this.remoteVideo.nativeElement.srcObject = stream;
+        this.remoteVideo.nativeElement.play().catch((err) => {
+          console.error('Remote video play error:', err);
+        });
+      }
+
+      this.remoteStreamAvailable = true;
+      this.isConnecting = false;
+      this.isInCall = true;
+    });
+
+    this.webrtc.connectionStateSubject.subscribe((state) => {
+      console.log('WebRTC connection state from subject:', state);
+
+      if (state === 'connected') {
+        this.isConnecting = false;
+        this.isInCall = true;
+        this.errorMessage = '';
+      }
+
+      if (state === 'connecting') {
+        this.isConnecting = true;
+      }
+
+      if (state === 'failed') {
+        this.isConnecting = false;
+        this.errorMessage = 'Connection failed. Please try again.';
+      }
+
+      if (state === 'disconnected') {
+        this.isConnecting = false;
+      }
+
+      if (state === 'closed') {
+        this.isConnecting = false;
+      }
+    });
+  }
+
   private setupSignalREvents() {
+    // Initiator side
     this.signalR.ConnectionOn('StartCall', async (roomId: string) => {
-      console.log('🎯 Initiator:', roomId);
-      this.RoomId = roomId;
-      await this.createAndSendOffer();
+      console.log('🎯 StartCall:', roomId);
+
+      this.isInCall = true;
+      this.isConnecting = true;
+      this.errorMessage = '';
+      this.webrtc.RoomId = roomId;
+
+      try {
+        await this.ensureCameraAndPeerConnection();
+        await this.webrtc.createAndSendOffer();
+      } catch (error) {
+        console.error('Error in StartCall:', error);
+        this.isConnecting = false;
+        this.errorMessage = 'Failed to start call';
+      }
     });
 
     this.signalR.ConnectionOn('Waiting', () => {
-      console.log('⏳ Waiting...');
-      // Keep call UI visible and show connecting state while waiting for partner
+      console.log('⏳ Waiting for partner...');
       this.isInCall = true;
       this.isConnecting = true;
+      this.errorMessage = '';
     });
 
+    // Receiver side
     this.signalR.ConnectionOn('IncomingCall', async (roomId: string) => {
-      console.log('📞 Incoming:', roomId);
-      this.RoomId = roomId;
-      this.isConnecting = false;
-      // Show call UI first so ViewChild video elements are available
+      console.log('📞 IncomingCall:', roomId);
+
+      this.webrtc.RoomId = roomId;
       this.isInCall = true;
-      // ✅ Start camera and show local video
-      await this.startCamera1();
-      this.createPeerConnection1();
+      this.isConnecting = true;
+      this.errorMessage = '';
+
+      try {
+        await this.ensureCameraAndPeerConnection();
+      } catch (error) {
+        console.error('Error in IncomingCall:', error);
+        this.isConnecting = false;
+        this.errorMessage = 'Failed to prepare incoming call';
+      }
     });
 
     this.signalR.ConnectionOn('ReceiveOffer', async (sdp: string) => {
       console.log('📥 Received offer');
-      await this.createAndSendAnswer(sdp);
+
+      try {
+        await this.ensureCameraAndPeerConnection();
+        await this.webrtc.createAndSendAnswer(sdp);
+      } catch (error) {
+        console.error('Error handling offer:', error);
+        this.isConnecting = false;
+        this.errorMessage = 'Failed to handle offer';
+      }
     });
 
     this.signalR.ConnectionOn('ReceiveAnswer', async (sdp: string) => {
       console.log('📥 Received answer');
-      await this.setRemoteDescription(sdp);
+
+      try {
+        await this.webrtc.setRemoteDescription(sdp);
+      } catch (error) {
+        console.error('Error handling answer:', error);
+        this.isConnecting = false;
+        this.errorMessage = 'Failed to handle answer';
+      }
+    });
+
+    this.signalR.ConnectionOn('ReceiveIceCandidate', async (candidate: string) => {
+      console.log('🧊 Received ICE candidate');
+
+      try {
+        await this.webrtc.addIceCandidate(candidate);
+      } catch (error) {
+        console.error('Error handling ICE candidate:', error);
+      }
     });
 
     this.signalR.ConnectionOn('Error', (code: string, msg: string) => {
-      console.error('❌ Error:', code, msg);
-      this.errorMessage = msg;
+      console.error('❌ SignalR Error:', code, msg);
+      this.errorMessage = msg || 'Something went wrong';
       this.isConnecting = false;
     });
   }
 
+  private cleanupSignalREvents() {
+    this.signalR.connectionOff('StartCall');
+    this.signalR.connectionOff('Waiting');
+    this.signalR.connectionOff('IncomingCall');
+    this.signalR.connectionOff('ReceiveOffer');
+    this.signalR.connectionOff('ReceiveAnswer');
+    this.signalR.connectionOff('ReceiveIceCandidate');
+    this.signalR.connectionOff('Error');
+  }
+
+  private async ensureCameraAndPeerConnection() {
+    if (!this.webrtc.localStream) {
+      await this.webrtc.startCamera();
+    }
+
+    if (!this.webrtc.peerConnection) {
+      this.webrtc.createPeerConnection1();
+      return;
+    }
+
+    const state = this.webrtc.peerConnection.connectionState;
+    const signalingState = this.webrtc.peerConnection.signalingState;
+
+    if (
+      state === 'closed' ||
+      state === 'failed' ||
+      signalingState === 'closed'
+    ) {
+      this.webrtc.cleanupPeerConnection();
+      this.webrtc.createPeerConnection1();
+    }
+  }
+
   async startVideoChat() {
+    if (!this.userName || this.userName.trim() === '') {
+      this.errorMessage = 'Please enter your name first';
+      return;
+    }
+
     try {
-      // Show call UI and spinner while we get local camera and look for a partner
+      this.errorMessage = '';
       this.isConnecting = true;
       this.isInCall = true;
-      this.errorMessage = '';
-      
-      await this.startCamera1();
-      this.createPeerConnection1();
+      this.remoteStreamAvailable = false;
+
+      await this.ensureCameraAndPeerConnection();
+
+      const connected = await this.signalR.waitUntilConnected(10, 500);
+      if (!connected) {
+        throw new Error('SignalR not connected');
+      }
+
       await this.signalR.invokeWithoutParams('FindPartner');
-      
+      console.log('🔎 Finding partner...');
     } catch (error: any) {
-      console.error('❌ Error:', error);
-      this.errorMessage = error.message || 'Failed to start';
+      console.error('❌ Error starting video chat:', error);
+      this.errorMessage = error.message || 'Failed to start video chat';
       this.isConnecting = false;
-      this.cleanup();
+      this.isInCall = false;
+      this.webrtc.cleanupPeerConnection();
     }
   }
 
   async endCall() {
-    if (this.RoomId) {
-      await this.signalR.invoke('Cancel', this.RoomId);
+    try {
+      await this.webrtc.endCall();
+    } catch (error) {
+      console.error('Error ending call:', error);
     }
-    this.cleanup();
+
+    this.isInCall = false;
+    this.isConnecting = false;
+    this.remoteStreamAvailable = false;
+    this.errorMessage = '';
   }
 
   async skipPartner() {
-    if (this.RoomId) {
+    try {
       this.isConnecting = true;
-      await this.signalR.invoke('Next', this.RoomId);
-      this.cleanupPeerConnection();
+      this.remoteStreamAvailable = false;
+
+      if (this.webrtc.RoomId) {
+        await this.signalR.invoke('Next', this.webrtc.RoomId);
+      }
+
+      // clean old peer and prepare new one
+      this.webrtc.cleanupPeerConnection();
+
+      if (this.webrtc.localStream) {
+        this.webrtc.createPeerConnection1();
+      }
+    } catch (error) {
+      console.error('Error skipping partner:', error);
+      this.errorMessage = 'Failed to skip partner';
+      this.isConnecting = false;
     }
   }
 
