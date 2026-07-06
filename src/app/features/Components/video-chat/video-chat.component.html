@@ -28,45 +28,51 @@
     </div>
   </div>
 
-  <!-- Call Screen (also shown while connecting so local video streams) -->
-  <div *ngIf="isInCall || isConnecting" class="max-w-4xl mx-auto">
-    <!-- Videos -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-      <div class="relative bg-gray-800 rounded overflow-hidden aspect-video">
-        <video #localVideo autoplay muted playsinline class="w-full h-full object-cover"></video>
-        <span class="absolute bottom-2 left-2 bg-black/50 text-white text-xs px-2 py-1 rounded">You</span>
+  <!-- Call Screen -->
+  <div *ngIf="isInCall || isConnecting" class="relative max-w-4xl mx-auto">
+    <!-- Video Container -->
+    <div class="relative bg-gray-800 rounded overflow-hidden aspect-video">
+      <!-- Partner Video (Big) -->
+      <video #remoteVideo autoplay playsinline class="w-full h-full object-cover"></video>
+      <div class="absolute bottom-4 left-4 bg-black/60 text-white text-sm px-3 py-1.5 rounded-full flex items-center gap-2">
+        <i class="fas fa-user"></i>
+        <span>Partner</span>
       </div>
-      <div class="relative bg-gray-800 rounded overflow-hidden aspect-video">
-        <video #remoteVideo autoplay playsinline class="w-full h-full object-cover"></video>
-        <span class="absolute bottom-2 left-2 bg-black/50 text-white text-xs px-2 py-1 rounded">Partner</span>
-        <div *ngIf="!remoteStreamAvailable" class="absolute inset-0 flex items-center justify-center text-gray-500">
-          <div class="text-center">
-            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-2"></div>
-            <div class="text-sm">Waiting for partner...</div>
-          </div>
+      <div *ngIf="!remoteStreamAvailable" class="absolute inset-0 flex items-center justify-center bg-gray-900/80">
+        <div class="text-center">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-3"></div>
+          <div class="text-gray-300 text-sm">Waiting for partner...</div>
         </div>
       </div>
-    </div>
 
-    <!-- Controls -->
-    <div class="flex justify-center gap-3">
-      <button (click)="toggleVideo()" 
-        class="p-3 rounded-full" 
-        [class.bg-gray-700]="isVideoEnabled" 
-        [class.bg-red-600]="!isVideoEnabled">
-        <span class="text-white">{{ isVideoEnabled ? '📹' : '🚫' }}</span>
-      </button>
+      <!-- Local Video (Small overlay) -->
+      <div class="absolute top-4 right-4 w-32 sm:w-48 aspect-video bg-gray-800 rounded-lg overflow-hidden border-2 border-blue-500 shadow-lg">
+        <video #localVideo autoplay muted playsinline class="w-full h-full object-cover"></video>
+        <div class="absolute bottom-1 left-2 bg-black/60 text-white text-xs px-2 py-0.5 rounded flex items-center gap-1">
+          <i class="fas fa-user text-[10px]"></i>
+          <span>You</span>
+        </div>
+      </div>
 
-      <button (click)="toggleAudio()" 
-        class="p-3 rounded-full" 
-        [class.bg-gray-700]="isAudioEnabled" 
-        [class.bg-red-600]="!isAudioEnabled">
-        <span class="text-white">{{ isAudioEnabled ? '🎤' : '🔇' }}</span>
-      </button>
+      <!-- Controls - Now overlaying on the video -->
+      <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-3 bg-black/50 p-3 rounded-full backdrop-blur-sm">
+        <button (click)="toggleVideo()" 
+          class="p-3 rounded-full transition-colors" 
+          [class.bg-gray-700]="isVideoEnabled" 
+          [class.bg-red-600]="!isVideoEnabled">
+          <span class="text-white">{{ isVideoEnabled ? '📹' : '🚫' }}</span>
+        </button>
 
-      <button (click)="skipPartner()" class="p-3 rounded-full bg-yellow-600 hover:bg-yellow-700">
-        <span class="text-white">⏭️</span>
-      </button>
+        <button (click)="toggleAudio()" 
+          class="p-3 rounded-full transition-colors" 
+          [class.bg-gray-700]="isAudioEnabled" 
+          [class.bg-red-600]="!isAudioEnabled">
+          <span class="text-white">{{ isAudioEnabled ? '🎤' : '🔇' }}</span>
+        </button>
+
+        <button (click)="skipPartner()" class="p-3 rounded-full bg-yellow-600 hover:bg-yellow-700 transition-colors">
+          <span class="text-white">⏭️</span>
+        </button>
 
       <button (click)="endCall()" class="p-3 rounded-full bg-red-600 hover:bg-red-700">
         <span class="text-white">📞</span>
