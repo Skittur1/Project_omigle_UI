@@ -91,6 +91,15 @@ export class WebRTCService {
       console.error('❌ Local stream not available');
       return;
     }
+     this.cleanupPeerConnection();
+      this.isProcessingOffer = false;
+      this.pendingCandidates = [];
+      this.localSdp = '';
+      this.remoteSdp = '';
+      this.remoteStream = new MediaStream();
+      console.log(' Creatingfresh  connection');
+      this.peerConnection = new RTCPeerConnection(this.configuration);
+
 
     // If already connected / connecting, reuse
     if (this.peerConnection) {
@@ -304,10 +313,12 @@ export class WebRTCService {
     }
 
     // Answer already set
-    if (this.peerConnection.remoteDescription) {
-      console.log('⚠️ Remote description already set, ignoring duplicate answer');
-      return;
-    }
+     if (this.peerConnection.remoteDescription && 
+      this.peerConnection.signalingState === 'stable') {
+    console.log('⚠️ Remote description already set, resetting...');
+    this.resetForNewConnection();
+    this.createPeerConnection1();
+  }
 
     try {
       console.log('📥 Setting remote description...');
@@ -453,12 +464,23 @@ export class WebRTCService {
       }
     }
 
-    this.peerConnection = null;
+  this.peerConnection = null;
+  this.localSdp = '';
+  this.remoteSdp = '';
+  this.remoteStream = null;
+  this.isProcessingOffer = false;
+  this.pendingCandidates = [];
+}
+  resetForNewConnection(){
+    console.log(' Restting for new connction');
+    this.cleanupPeerConnection();
     this.localSdp = '';
     this.remoteSdp = '';
     this.remoteStream = null;
     this.isProcessingOffer = false;
     this.pendingCandidates = [];
+    this.remoteStreamSubject.next(new MediaStream());
+    this.connectionStateSubject.next('disconnected');
   }
 
   private cleanup() {

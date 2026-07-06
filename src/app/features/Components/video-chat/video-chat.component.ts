@@ -39,6 +39,29 @@ export class VideoChatComponent implements OnInit, OnDestroy {
     try {
       await this.signalR.startConnection();
       this.connectionStatus = 'Connected';
+      // Add this event for when partner disconnects
+this.signalR.ConnectionOn('PartnerDisconnected', () => {
+  console.log('👋 Partner disconnected');
+  this.errorMessage = 'Partner disconnected';
+  this.isConnecting = true;
+  this.remoteStreamAvailable = false;
+  
+  // Reset and find new partner
+  this.webrtc.resetForNewConnection();
+  
+  if (this.webrtc.localStream) {
+    this.webrtc.createPeerConnection1();
+  }
+  
+  // Auto-find new partner
+  setTimeout(async () => {
+    try {
+      await this.signalR.invokeWithoutParams('FindPartner');
+    } catch (error) {
+      console.error('Error finding new partner:', error);
+    }
+  }, 1000);
+});
 
       this.setupSignalREvents();
       this.setupWebRTCSubscriptions();
@@ -209,7 +232,8 @@ export class VideoChatComponent implements OnInit, OnDestroy {
   private async ensureCameraAndPeerConnection() {
     if (!this.webrtc.localStream) {
       await this.webrtc.startCamera();
-    }
+    } 
+    this.webrtc.createPeerConnection1();
 
     if (!this.webrtc.peerConnection) {
       this.webrtc.createPeerConnection1();
@@ -259,40 +283,35 @@ export class VideoChatComponent implements OnInit, OnDestroy {
     }
   }
 
-  async endCall() {
-    try {
-      await this.webrtc.endCall();
-    } catch (error) {
-      console.error('Error ending call:', error);
-    }
-
-    this.isInCall = false;
-    this.isConnecting = false;
-    this.remoteStreamAvailable = false;
-    this.errorMessage = '';
-  }
 
   async skipPartner() {
-    try {
-      this.isConnecting = true;
-      this.remoteStreamAvailable = false;
-
-      if (this.webrtc.RoomId) {
-        await this.signalR.invoke('Next', this.webrtc.RoomId);
-      }
-
-      // clean old peer and prepare new one
-      this.webrtc.cleanupPeerConnection();
-
-      if (this.webrtc.localStream) {
-        this.webrtc.createPeerConnection1();
-      }
-    } catch (error) {
-      console.error('Error skipping partner:', error);
-      this.errorMessage = 'Failed to skip partner';
-      this.isConnecting = false;
+  try {
+    this.isConnecting = true;
+    this.remoteStreamAvailable = false;
+    
+    // Notify server about skip
+    if (this.webrtc.RoomId) {
+      await this.signalR.invoke('Next', this.webrtc.RoomId);
     }
+    
+    // Reset everything but keep local stream
+    this.webrtc.resetForNewConnection();
+    
+    // Create new peer connection with local stream
+    if (this.webrtc.localStream) {
+      this.webrtc.createPeerConnection1();
+    }
+    
+    // Find new partner
+    await this.signalR.invokeWithoutParams('FindPartner');
+    console.log('🔎 Finding new partner...');
+    
+  } catch (error) {
+    console.error('Error skipping partner:', error);
+    this.errorMessage = 'Failed to skip partner';
+    this.isConnecting = false;
   }
+}
 
   toggleAudio() {
     this.isAudioEnabled = !this.isAudioEnabled;
@@ -303,4 +322,24 @@ export class VideoChatComponent implements OnInit, OnDestroy {
     this.isVideoEnabled = !this.isVideoEnabled;
     this.webrtc.toggleVideo();
   }
+  async endCall() {
+  try {
+    // Notify server
+    if (this.webrtc.RoomId) {
+      await this.signalR.invoke('Cancel', this.webrtc.RoomId);
+    }
+    
+    // Reset everything
+    this.webrtc.resetForNewConnection();
+    
+  } catch (error) {
+    console.error('Error ending call:', error);
+  }
+
+  this.isInCall = false;
+  this.isConnecting = false;
+  this.remoteStreamAvailable = false;
+  this.errorMessage = '';
+  this.webrtc.RoomId = '';
+}
 }
