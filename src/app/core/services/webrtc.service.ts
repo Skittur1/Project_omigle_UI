@@ -1,13 +1,13 @@
 import { Injectable } from '@angular/core';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { SignalRService } from './signal-r.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class WebRTCService {
-  public localStreamSubject = new Subject<MediaStream>();
-  public remoteStreamSubject = new Subject<MediaStream>();
+  public localStreamSubject = new BehaviorSubject<MediaStream | null>(null);;
+  public remoteStreamSubject = new BehaviorSubject<MediaStream | null>(null);
   public connectionStateSubject = new Subject<string>();
 
   localSdp = '';
@@ -479,7 +479,8 @@ export class WebRTCService {
     this.remoteStream = null;
     this.isProcessingOffer = false;
     this.pendingCandidates = [];
-    this.remoteStreamSubject.next(new MediaStream());
+    // this.remoteStreamSubject.next(new MediaStream());
+    this.remoteStreamSubject.next(null);
     this.connectionStateSubject.next('disconnected');
   }
 
@@ -490,6 +491,12 @@ export class WebRTCService {
       this.localStream.getTracks().forEach(track => track.stop());
       this.localStream = null;
     }
+    if (this.remoteStream) {
+    this.remoteStream.getTracks().forEach(track => {
+      track.stop();
+    });
+    this.remoteStream = null;
+  }
 
     this.RoomId = '';
   }

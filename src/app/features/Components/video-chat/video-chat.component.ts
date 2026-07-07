@@ -18,6 +18,17 @@ import { WebRTCService } from '../../../core/services/webrtc.service';
   styleUrls: ['./video-chat.component.css']
 })
 export class VideoChatComponent implements OnInit, OnDestroy {
+  @ViewChild('localVideo')
+  set localVideoSetter(video: ElementRef<HTMLVideoElement>) {
+      if (!video) return;
+
+      this.localVideo = video;
+
+      if (this.webrtc.localStream) {
+          video.nativeElement.srcObject = this.webrtc.localStream;
+          video.nativeElement.play().catch(()=>{});
+      }
+  }
   isInCall = false;
   isConnecting = false;
   errorMessage = '';
@@ -81,23 +92,66 @@ this.signalR.ConnectionOn('PartnerDisconnected', () => {
   }
 
   private setupWebRTCSubscriptions() {
-    this.webrtc.localStreamSubject.subscribe((stream) => {
-      if (this.localVideo?.nativeElement) {
-        this.localVideo.nativeElement.srcObject = stream;
-        this.localVideo.nativeElement.muted = true;
-        this.localVideo.nativeElement.play().catch(() => {});
-      }
-    });
 
-    this.webrtc.remoteStreamSubject.subscribe((stream) => {
-      console.log('🎥 Remote stream received in component:', stream);
+  // Local Stream
+  this.webrtc.localStreamSubject.subscribe((stream) => {
 
-      if (this.remoteVideo?.nativeElement) {
-        this.remoteVideo.nativeElement.srcObject = stream;
-        this.remoteVideo.nativeElement.play().catch((err) => {
-          console.error('Remote video play error:', err);
-        });
-      }
+    if (!stream || !this.localVideo?.nativeElement) {
+      return;
+    }
+
+    const video = this.localVideo.nativeElement;
+
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+      video.muted = true;
+
+      video.onloadedmetadata = async () => {
+        try {
+          await video.play();
+        } catch (err: any) {
+          if (err.name !== 'AbortError') {
+            console.error('Local video play error:', err);
+          }
+        }
+      };
+    }
+  });
+
+  // Remote Stream
+  this.webrtc.remoteStreamSubject.subscribe((stream) => {
+
+    console.log('🎥 Remote stream received in component:', stream);
+
+    if (!this.remoteVideo?.nativeElement) {
+      return;
+    }
+
+    const video = this.remoteVideo.nativeElement;
+
+    // Partner disconnected / stream cleared
+    if (!stream) {
+      video.pause();
+      video.srcObject = null;
+      this.remoteStreamAvailable = false;
+      return;
+    }
+
+    // Don't reload the same stream
+    if (video.srcObject !== stream) {
+
+      video.srcObject = stream;
+
+      video.onloadedmetadata = async () => {
+        try {
+          await video.play();
+        } catch (err: any) {
+          if (err.name !== 'AbortError') {
+            console.error('Remote video play error:', err);
+          }
+        }
+      };
+    }
 
       this.remoteStreamAvailable = true;
       this.isConnecting = false;
@@ -329,8 +383,19 @@ this.signalR.ConnectionOn('PartnerDisconnected', () => {
       await this.signalR.invoke('Cancel', this.webrtc.RoomId);
     }
     
+    
     // Reset everything
+    await this.webrtc.endCall();
     this.webrtc.resetForNewConnection();
+     if (this.localVideo?.nativeElement) {
+      this.localVideo.nativeElement.pause();
+      this.localVideo.nativeElement.srcObject = null;
+    }
+
+    if (this.remoteVideo?.nativeElement) {
+      this.remoteVideo.nativeElement.pause();
+      this.remoteVideo.nativeElement.srcObject = null;
+    }
     
   } catch (error) {
     console.error('Error ending call:', error);
