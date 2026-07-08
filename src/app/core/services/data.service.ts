@@ -83,9 +83,9 @@ export class DataService {
   ];
 
   readonly steps: Step[] = [
-    { number: '1', iconName: 'hand', title: 'Choose Your Mode', description: 'Select video or text chat to start your journey.',icon:'hand' },
-    { number: '2', iconName: 'users', title: 'Get Matched', description: "We'll connect you with someone instantly.",icon:'hand'  },
-    { number: '3', iconName: 'message-square', title: 'Start Chatting', description: 'Enjoy your conversation and make new friends.' ,icon:'hand' },
+      { number: '1', iconName: 'hand', title: 'Choose Your Mode', description: 'Select video or text chat to start your journey.',icon: 'assets/svg/user.svg' },
+    { number: '2', iconName: 'users', title: 'Get Matched', description: "We'll connect you with someone instantly.",icon:'assets/svg/group.svg'  },
+    { number: '3', iconName: 'message-square', title: 'Start Chatting', description: 'Enjoy your conversation and make new friends.' ,icon:'assets/svg/video.svg' },
   ];
 
   readonly features: Feature[] = [

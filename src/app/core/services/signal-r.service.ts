@@ -6,7 +6,7 @@ import * as signalR from '@microsoft/signalr';
 })
 export class SignalRService {
   private hubConnection!: signalR.HubConnection;
-  private connectionUrl = 'http://138.252.100.148:8126/hub/v1';
+  private connectionUrl = 'https://chatapi.sastk.com/hub/v1';
   private keepAliveInterval: any = null;
 
   async startConnection(): Promise<void> {
