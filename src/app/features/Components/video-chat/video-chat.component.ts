@@ -342,24 +342,19 @@ this.signalR.ConnectionOn('PartnerDisconnected', () => {
   try {
     this.isConnecting = true;
     this.remoteStreamAvailable = false;
-    
-    // Notify server about skip
+
     if (this.webrtc.RoomId) {
       await this.signalR.invoke('Next', this.webrtc.RoomId);
     }
-    
-    // Reset everything but keep local stream
+
     this.webrtc.resetForNewConnection();
-    
-    // Create new peer connection with local stream
+
     if (this.webrtc.localStream) {
       this.webrtc.createPeerConnection1();
     }
-    
-   
-    await this.signalR.invokeWithoutParams('FindPartner');
-    console.log('🔎 Finding new partner...');
-    
+
+    console.log('Waiting for server to find a new partner...');
+
   } catch (error) {
     console.error('Error skipping partner:', error);
     this.errorMessage = 'Failed to skip partner';
