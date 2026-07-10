@@ -356,9 +356,9 @@ this.signalR.ConnectionOn('PartnerDisconnected', () => {
       this.webrtc.createPeerConnection1();
     }
     
-    // Find new partner
-    // await this.signalR.invokeWithoutParams('FindPartner');
-    // console.log('🔎 Finding new partner...');
+   
+    await this.signalR.invokeWithoutParams('FindPartner');
+    console.log('🔎 Finding new partner...');
     
   } catch (error) {
     console.error('Error skipping partner:', error);
