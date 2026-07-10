@@ -357,8 +357,8 @@ this.signalR.ConnectionOn('PartnerDisconnected', () => {
     }
     
     // Find new partner
-    await this.signalR.invokeWithoutParams('FindPartner');
-    console.log('🔎 Finding new partner...');
+    // await this.signalR.invokeWithoutParams('FindPartner');
+    // console.log('🔎 Finding new partner...');
     
   } catch (error) {
     console.error('Error skipping partner:', error);
