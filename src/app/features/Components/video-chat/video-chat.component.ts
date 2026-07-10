@@ -51,7 +51,7 @@ export class VideoChatComponent implements OnInit, OnDestroy {
       await this.signalR.startConnection();
       this.connectionStatus = 'Connected';
       // Add this event for when partner disconnects
-this.signalR.ConnectionOn('PartnerDisconnected', () => {
+this.signalR.ConnectionOn('PartnerLeft', () => {
   console.log('👋 Partner disconnected');
   this.errorMessage = 'Partner disconnected';
   this.isConnecting = true;
