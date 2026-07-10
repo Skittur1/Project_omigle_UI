@@ -32,15 +32,15 @@ export class DataService {
   
 
   readonly floatingUsers: FloatingUser[] = [
-    { name: 'Sophia', flag: '🇺🇸', country: 'USA', top: '8%', left: '28%',
+    { name: 'Sophia', flag: '/assets/svg/Unitedstates.svg', country: 'USA', top: '8%', left: '28%',
       avatar: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=80&h=80&fit=crop' },
-    { name: 'Noah', flag: '🇦🇺', country: 'Australia', top: '18%', right: '4%',
+    { name: 'Noah', flag: '/assets/svg/Australia.svg', country: 'Australia', top: '18%', right: '4%',
       avatar: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=80&h=80&fit=crop' },
-    { name: 'Liam', flag: '🇬🇧', country: 'UK', top: '42%', left: '0%',
+    { name: 'Liam', flag: '/assets/svg/UK.svg', country: 'UK', top: '42%', left: '0%',
       avatar: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=80&h=80&fit=crop' },
-    { name: 'Emma', flag: '🇨🇦', country: 'Canada', bottom: '22%', left: '18%',
+    { name: 'Emma', flag: '/assets/svg/canada.svg', country: 'Canada', bottom: '22%', left: '18%',
       avatar: 'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=80&h=80&fit=crop' },
-    { name: 'Olivia', flag: '🇧🇷', country: 'Brazil', bottom: '20%', right: '6%',
+    { name: 'Olivia', flag: '/assets/svg/brazil.svg', country: 'Brazil', bottom: '20%', right: '6%',
       avatar: 'https://images.pexels.com/photos/1181686/pexels-photo-1181686.jpeg?auto=compress&cs=tinysrgb&w=80&h=80&fit=crop' },
   ];
   premiumFeatures = [

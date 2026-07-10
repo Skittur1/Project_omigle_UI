@@ -28,9 +28,14 @@
           {{ user.name }}
         </span>
 
-        <span class="text-xs text-gray-300">
-          {{ user.flag }} {{ user.country }}
-        </span>
+        <span class="flex items-center gap-1 text-xs text-gray-300">
+        <img
+          [src]="user.flag"
+          [alt]="user.country"
+          class="w-4 h-4 object-contain"
+        />
+        {{ user.country }}
+      </span>
       </div>
 
       <span class="w-2 h-2 rounded-full bg-green-400 ml-1"></span>
