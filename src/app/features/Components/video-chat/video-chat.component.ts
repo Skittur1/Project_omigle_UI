@@ -343,6 +343,12 @@ this.signalR.ConnectionOn('PartnerLeft', () => {
     this.isConnecting = true;
     this.remoteStreamAvailable = false;
 
+    // Clear remote video immediately
+    if (this.remoteVideo?.nativeElement) {
+      this.remoteVideo.nativeElement.pause();
+      this.remoteVideo.nativeElement.srcObject = null;
+    }
+
     if (this.webrtc.RoomId) {
       await this.signalR.invoke('Next', this.webrtc.RoomId);
     }
@@ -354,7 +360,7 @@ this.signalR.ConnectionOn('PartnerLeft', () => {
     }
 
     console.log('Waiting for server to find a new partner...');
-
+    
   } catch (error) {
     console.error('Error skipping partner:', error);
     this.errorMessage = 'Failed to skip partner';
@@ -378,11 +384,11 @@ this.signalR.ConnectionOn('PartnerLeft', () => {
       await this.signalR.invoke('Cancel', this.webrtc.RoomId);
     }
     
-    
     // Reset everything
     await this.webrtc.endCall();
     this.webrtc.resetForNewConnection();
-     if (this.localVideo?.nativeElement) {
+    
+    if (this.localVideo?.nativeElement) {
       this.localVideo.nativeElement.pause();
       this.localVideo.nativeElement.srcObject = null;
     }
@@ -401,5 +407,20 @@ this.signalR.ConnectionOn('PartnerLeft', () => {
   this.remoteStreamAvailable = false;
   this.errorMessage = '';
   this.webrtc.RoomId = '';
+
+  //  IMPORTANT: Re-queue the user for a new partner
+  try {
+    this.isConnecting = true;
+    await this.ensureCameraAndPeerConnection();
+    const connected = await this.signalR.waitUntilConnected(10, 500);
+    if (connected) {
+      await this.signalR.invokeWithoutParams('FindPartner');
+      console.log('🔎 Looking for new partner after ending call...');
+    }
+  } catch (error) {
+    console.error('Error re-queuing after end call:', error);
+    this.isConnecting = false;
+  }
 }
+
 }
